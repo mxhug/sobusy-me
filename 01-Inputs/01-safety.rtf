@@ -1,0 +1,71 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2868
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\froman\fcharset0 Times-Roman;\f1\fnil\fcharset0 HelveticaNeue;\f2\froman\fcharset0 Times-Bold;
+\f3\fmodern\fcharset0 Courier;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;\cssrgb\c0\c0\c0\c84706;}
+\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\deftab720
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f0\fs24 \cf0 \expnd0\expndtw0\kerning0
+SECURITY\
+Don\'92t store API keys, passwords, credentials in user facing code. 
+\f1\fs22 \cf3 \
+\pard\pardeftab720\partightenfactor0
+
+\f0\fs24 \cf0 \
+\pard\pardeftab720\sa240\partightenfactor0
+\cf0 Good that you're thinking about this before building. There are some real security considerations here because you're handling OAuth tokens that have write access to people's calendars \'97 that's sensitive.\
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f2\b \cf0 OAuth Token Storage \'97 The #1 Priority
+\f0\b0 \
+You're storing Google access tokens and refresh tokens that can write to someone's calendar. If these leak, an attacker can create, edit, or delete events on your users' real calendars. Never store tokens in plain text. Encrypt them at rest using AES-256 before writing to the database. Supabase supports column-level encryption, or you can encrypt in your application layer before saving. The refresh token is especially critical \'97 it doesn't expire and grants long-term access.\
+
+\f2\b Google OAuth Scope \'97 Request the Minimum
+\f0\b0 \
+For MVP, request only 
+\f3\fs26 calendar.events
+\f0\fs24  scope, not the broader 
+\f3\fs26 calendar
+\f0\fs24  scope. The narrower scope lets you create and manage events but not access the user's full calendar settings. Google will also show a less scary consent screen to users, which improves conversion. Never request read access to their existing calendar \'97 you don't need it for manual meeting creation, and it's a privacy risk you don't want to carry.\
+
+\f2\b Supabase Row-Level Security (RLS)
+\f0\b0 \
+Enable RLS on every table from day one. Users should only be able to read and modify their own meetings and their own user record. Without RLS, a crafted API request could potentially access other users' data. Supabase makes this straightforward \'97 define policies like 
+\f3\fs26 user_id = auth.uid()
+\f0\fs24  on the FakeMeeting table.\
+
+\f2\b Stripe Webhook Verification
+\f0\b0 \
+Always verify Stripe webhook signatures using the webhook signing secret. Without this, anyone could send a fake webhook to your 
+\f3\fs26 /api/stripe/webhook
+\f0\fs24  endpoint and give themselves a free Shield subscription. Stripe's SDK has a 
+\f3\fs26 constructEvent
+\f0\fs24  function that handles this \'97 use it.\
+
+\f2\b Rate Limiting
+\f0\b0 \
+Put rate limits on your meeting creation endpoint. Without them, someone could script thousands of fake meetings and burn through your Google Calendar API quota (or abuse the free tier). A simple approach: use Vercel's edge middleware or Upstash Redis to limit requests per user per minute. For the free tier, the 3-meetings-per-week limit already acts as a natural rate limit, but you should still cap the API itself.\
+
+\f2\b CSRF Protection
+\f0\b0 \
+Next.js Server Actions have built-in CSRF protection, which is one reason to prefer them over raw API routes for form submissions. If you use API routes instead, make sure you're validating the origin header or using CSRF tokens.\
+
+\f2\b Environment Variables
+\f0\b0 \
+Google client secret, Supabase service role key, Stripe secret key, webhook signing secret, and your token encryption key \'97 all of these go in environment variables, never in code. Vercel handles this well with their env management. Make sure your 
+\f3\fs26 .env.local
+\f0\fs24  is in 
+\f3\fs26 .gitignore
+\f0\fs24  from the first commit.\
+
+\f2\b The .ics Fallback Has Fewer Risks
+\f0\b0 \
+The .ics download path is actually much simpler security-wise. You're just generating a file on the server and sending it to the user. No tokens stored, no API access to protect. Worth noting in case you want to launch with .ics-only first and add Google OAuth integration as a fast follow \'97 it would let you ship even faster with fewer security concerns.\
+
+\f2\b What You Don't Need to Worry About (Yet)
+\f0\b0 \
+You don't need SOC 2 compliance, penetration testing, or a bug bounty program for an MVP. You also don't need to worry about GDPR data processing agreements until you have meaningful user volume \'97 though you should have a basic privacy policy on the site that says what data you collect and why. Being in Switzerland actually works in your favor here since Swiss data protection law is already strong and recognized as adequate by the EU.\
+The short version: encrypt your OAuth tokens, enable RLS, verify Stripe webhooks, rate limit your API, and keep secrets out of code. Do those five things and your MVP is solid.\
+}
