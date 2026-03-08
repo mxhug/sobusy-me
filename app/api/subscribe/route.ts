@@ -23,24 +23,35 @@ export async function POST(request: Request) {
       );
     }
 
+    const payload = {
+      email,
+      first_name: "",
+      last_name: "",
+      lists: [parseInt(SENDFOX_LIST_ID)],
+    };
+
+    console.log("SendFox request:", {
+      list_id: parseInt(SENDFOX_LIST_ID),
+      email,
+    });
+
     const response = await fetch("https://api.sendfox.com/contacts", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${SENDFOX_API_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        email,
-        lists: [parseInt(SENDFOX_LIST_ID)],
-      }),
+      body: JSON.stringify(payload),
     });
 
+    const responseData = await response.json();
+    console.log("SendFox response:", responseData);
+
     if (!response.ok) {
-      const errorData = await response.json();
-      console.error("SendFox API error:", errorData);
+      console.error("SendFox API error:", responseData);
       
       // If email already exists, treat as success
-      if (response.status === 422 && errorData.message?.includes("already exists")) {
+      if (response.status === 422 && responseData.message?.includes("already exists")) {
         return NextResponse.json({ success: true });
       }
       
@@ -50,7 +61,7 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, data: responseData });
   } catch (error) {
     console.error("Subscribe error:", error);
     return NextResponse.json(
